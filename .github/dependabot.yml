@@ -1,0 +1,31 @@
+# Keeps third-party versions current with weekly PRs. Minor and patch bumps
+# are grouped into one PR per ecosystem; major bumps arrive one PR each so a
+# breaking change can be reviewed (and CI'd) on its own.
+#
+# Covered here:
+#   - github-actions: every `uses:` in .github/workflows/
+#   - docker: the devkitpro/devkitarm base image in Containerfile (pinned to
+#     a dated tag so Dependabot has a version to compare against)
+#
+# NOT covered (Dependabot has no ecosystem for them):
+#   - makerom / bannertool, cloned at a fixed git tag inside Containerfile
+#   - the 3DS portlibs (curl, mbedtls, jansson, citro2d/3d, libctru) - they
+#     ship inside the devkitarm image, so they move when its tag moves
+#   - data/cacert.bin - refreshed monthly by update-cacert.yml instead
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
