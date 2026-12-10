@@ -77,6 +77,49 @@ static void test_crlf_line_endings_trimmed(void) {
     CHECK(cfg.enabled_domains == 5u);
 }
 
+static void test_save_to_unwritable_path_fails(void) {
+    app_config_t cfg = {0};
+    strcpy(cfg.base_url, "https://ha.example.com");
+    strcpy(cfg.refresh_token, "sometoken");
+    cfg.enabled_domains = 1;
+    CHECK(app_config_save_path("/nonexistent-dir/ha3ds.cfg", &cfg) == -1);
+}
+
+static void test_missing_refresh_token_fails(void) {
+    write_raw("https://ha.example.com\n\n5\n"); // blank refresh token
+    app_config_t cfg = {0};
+    CHECK(app_config_load_path(TEST_PATH, &cfg) == -1);
+}
+
+static void test_all_domains_mask_round_trips(void) {
+    remove(TEST_PATH);
+    app_config_t cfg = {0};
+    strcpy(cfg.base_url, "http://192.168.1.50:8123");
+    strcpy(cfg.refresh_token, "tok");
+    cfg.enabled_domains = HA_ALL_DOMAINS_MASK;
+    CHECK(app_config_save_path(TEST_PATH, &cfg) == 0);
+
+    app_config_t loaded = {0};
+    CHECK(app_config_load_path(TEST_PATH, &loaded) == 0);
+    CHECK_STREQ(loaded.base_url, "http://192.168.1.50:8123");
+    CHECK(loaded.enabled_domains == HA_ALL_DOMAINS_MASK);
+}
+
+static void test_save_overwrites_previous_config(void) {
+    write_raw("https://old.example.com\noldtoken\n3\n");
+    app_config_t cfg = {0};
+    strcpy(cfg.base_url, "https://new.example.com");
+    strcpy(cfg.refresh_token, "newtoken");
+    cfg.enabled_domains = 1;
+    CHECK(app_config_save_path(TEST_PATH, &cfg) == 0);
+
+    app_config_t loaded = {0};
+    CHECK(app_config_load_path(TEST_PATH, &loaded) == 0);
+    CHECK_STREQ(loaded.base_url, "https://new.example.com");
+    CHECK_STREQ(loaded.refresh_token, "newtoken");
+    CHECK(loaded.enabled_domains == 1u);
+}
+
 int main(void) {
     printf("test_app_config:\n");
     RUN(test_round_trip);
@@ -86,6 +129,10 @@ int main(void) {
     RUN(test_zero_mask_falls_back_to_all_domains);
     RUN(test_incomplete_config_fails);
     RUN(test_crlf_line_endings_trimmed);
+    RUN(test_save_to_unwritable_path_fails);
+    RUN(test_missing_refresh_token_fails);
+    RUN(test_all_domains_mask_round_trips);
+    RUN(test_save_overwrites_previous_config);
     remove(TEST_PATH);
     printf("%d checks, %d failures\n", mt_checks, mt_failures);
     return mt_failures ? 1 : 0;

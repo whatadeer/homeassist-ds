@@ -10,6 +10,7 @@
 #
 # Usage: make -C tests            (build + run all tests)
 #        make -C tests coverage   (build + run with gcov line coverage)
+#        make -C tests sanitize   (build + run under ASan + UBSan)
 #        make -C tests clean
 CC      := gcc
 CFLAGS  := -std=c11 -Wall -Wextra -I../source -g
@@ -20,7 +21,7 @@ BUILD := build
 TESTS := test_entity_list test_app_config test_entity_parse
 BINS  := $(addprefix $(BUILD)/,$(TESTS))
 
-.PHONY: all run clean coverage coverage-clean
+.PHONY: all run clean coverage coverage-clean sanitize sanitize-clean
 
 all: run
 
@@ -45,6 +46,38 @@ run: $(BINS)
 
 clean:
 	rm -rf $(BUILD)
+
+# --- Sanitizers ---------------------------------------------------------
+# Same tests, rebuilt with AddressSanitizer + UndefinedBehaviorSanitizer so
+# out-of-bounds reads/writes, use-after-free and signed overflow in the
+# string-heavy parsing code fail the run even when the asserts still pass.
+# -fno-sanitize-recover makes any UBSan report fatal (exit != 0).
+SAN_BUILD := build-san
+SANFLAGS  := $(CFLAGS) -O1 -fno-omit-frame-pointer \
+             -fsanitize=address,undefined -fno-sanitize-recover=all
+SAN_BINS  := $(addprefix $(SAN_BUILD)/,$(TESTS))
+
+$(SAN_BUILD):
+	@mkdir -p $(SAN_BUILD)
+
+$(SAN_BUILD)/test_entity_list: test_entity_list.c ../source/entity_list.c | $(SAN_BUILD)
+	$(CC) $(SANFLAGS) -o $@ $^
+
+$(SAN_BUILD)/test_app_config: test_app_config.c ../source/app_config.c | $(SAN_BUILD)
+	$(CC) $(SANFLAGS) -o $@ $^
+
+$(SAN_BUILD)/test_entity_parse: test_entity_parse.c ../source/entity_parse.c | $(SAN_BUILD)
+	$(CC) $(SANFLAGS) $(JANSSON_CFLAGS) -o $@ $^ $(JANSSON_LIBS)
+
+sanitize: $(SAN_BINS)
+	@status=0; \
+	for t in $(SAN_BINS); do \
+		./$$t || status=1; \
+	done; \
+	exit $$status
+
+sanitize-clean:
+	rm -rf $(SAN_BUILD)
 
 # --- Coverage -----------------------------------------------------------
 # Separate object dir + -O0 --coverage build (gcov's line counts get

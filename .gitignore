@@ -7,3 +7,4 @@ build-cov/
 *.map
 banner.bnr
 .claude/
+build-san/
