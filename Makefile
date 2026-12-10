@@ -44,7 +44,24 @@ ICON := meta/icon.png
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
-CFLAGS	:=	-g -Wall -O2 -mword-relocations \
+# C23 (GNU dialect - libctru/citro use GNU extensions) with a broad warning
+# set. Library headers come in via -isystem (see INCLUDE below), so these
+# only fire on this project's own code. -Wdouble-promotion matters here in
+# particular: the 3DS's VFPv2 is single-precision-fast, and a stray double
+# literal silently turns float math into slow double math.
+WARNINGS :=	-Wall -Wextra -Wpedantic -Wshadow -Wformat=2 \
+			-Wstrict-prototypes -Wmissing-prototypes -Wdouble-promotion \
+			-Wnull-dereference -Wcast-qual -Wcast-align -Wwrite-strings -Wvla
+
+# Warnings are errors by default, so a base-image bump that brings a newer
+# GCC with new diagnostics fails CI instead of slipping in. `make WERROR=0`
+# to build anyway while fixing them.
+WERROR ?= 1
+ifeq ($(WERROR),1)
+WARNINGS +=	-Werror
+endif
+
+CFLAGS	:=	-g -std=gnu23 $(WARNINGS) -O2 -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 
@@ -71,6 +88,10 @@ LIBDIRS	:= $(CTRULIB) $(PORTLIBS)
 # rules for different file extensions
 #---------------------------------------------------------------------------------
 ifneq ($(BUILD),$(notdir $(CURDIR)))
+
+# Bare `make` builds the .3dsx, as documented - without this the default goal
+# would be banner.bnr, the first rule textually in this branch.
+.DEFAULT_GOAL := all
 
 #---------------------------------------------------------------------------------
 export OUTPUT	:=	$(CURDIR)/$(TARGET)
@@ -102,7 +123,7 @@ export OFILES		:=	$(OFILES_BIN) $(OFILES_SOURCES)
 export HFILES	:=	$(addsuffix .h,$(subst .,_,$(BINFILES)))
 
 export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
-			$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+			$(foreach dir,$(LIBDIRS),-isystem $(dir)/include) \
 			-I$(CURDIR)/$(BUILD)
 
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)

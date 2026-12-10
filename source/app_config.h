@@ -23,4 +23,11 @@ int app_config_save(const app_config_t *cfg);
 // Deletes the stored config (sign out).
 void app_config_delete(void);
 
+// Path-parameterized cores of app_config_load()/app_config_save(). The app
+// itself always goes through the two above (fixed sdmc: path); these exist
+// so tests/test_app_config.c can run the same parse/serialize logic against
+// a temp file on the host.
+int app_config_load_path(const char *path, app_config_t *cfg);
+int app_config_save_path(const char *path, const app_config_t *cfg);
+
 #endif
