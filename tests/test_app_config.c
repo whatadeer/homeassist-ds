@@ -1,16 +1,12 @@
 // Host-native tests for source/app_config.c's load/save logic, run against a
 // temp file via the path-parameterized app_config_load_path()/
-// app_config_save_path() (declared here, not in app_config.h - test-only,
-// not part of the app's real API) instead of the real sdmc: card path, which
-// only resolves under libctru.
+// app_config_save_path() instead of the real sdmc: card path, which only
+// resolves under libctru.
 #include <stdio.h>
 #include <string.h>
 
 #include "../source/app_config.h"
 #include "minitest.h"
-
-int app_config_load_path(const char *path, app_config_t *cfg);
-int app_config_save_path(const char *path, const app_config_t *cfg);
 
 #define TEST_PATH "/tmp/ha3ds_test_config.tmp"
 

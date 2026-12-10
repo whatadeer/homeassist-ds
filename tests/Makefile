@@ -12,7 +12,16 @@
 #        make -C tests coverage   (build + run with gcov line coverage)
 #        make -C tests clean
 CC      := gcc
-CFLAGS  := -std=c11 -Wall -Wextra -I../source -g
+# Same C23 + warnings-as-errors stance as the 3DS build (../Makefile), in
+# strict ISO mode here since nothing host-side needs GNU extensions.
+# `make -C tests WERROR=0` to run anyway while fixing new warnings.
+WARNINGS := -Wall -Wextra -Wpedantic -Wshadow -Wformat=2 -Wstrict-prototypes \
+            -Wcast-qual -Wwrite-strings -Wvla
+WERROR ?= 1
+ifeq ($(WERROR),1)
+WARNINGS += -Werror
+endif
+CFLAGS  := -std=c23 $(WARNINGS) -I../source -g
 JANSSON_CFLAGS := $(shell pkg-config --cflags jansson 2>/dev/null)
 JANSSON_LIBS   := $(shell pkg-config --libs jansson 2>/dev/null || echo -ljansson)
 
@@ -53,7 +62,7 @@ clean:
 # test_*.c themselves, which is why gcov is pointed at the *_impl objects
 # below rather than run bare over the whole build-cov dir.
 COV_BUILD := build-cov
-COVFLAGS  := -std=c11 -Wall -Wextra -I../source -g -O0 --coverage
+COVFLAGS  := $(CFLAGS) -O0 --coverage
 
 $(COV_BUILD):
 	@mkdir -p $(COV_BUILD)

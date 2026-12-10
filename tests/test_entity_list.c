@@ -165,7 +165,7 @@ static void test_rebuild_visible_list_preserves_selection_by_id(void) {
 static void test_clamp_selection_scroll_window(void) {
     reset();
     for (int i = 0; i < 20; i++) {
-        char id[16], name[16];
+        char id[24], name[24]; // room for any int, so -Wformat-truncation stays quiet
         snprintf(id, sizeof(id), "light.%d", i);
         snprintf(name, sizeof(name), "L%02d", i);
         add_entity(id, name, "on", "");

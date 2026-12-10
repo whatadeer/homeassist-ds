@@ -4,6 +4,7 @@
 
 #include <curl/curl.h>
 #include <jansson.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -114,7 +115,9 @@ void ha_client_init(void) {
     // even though these are curl's defaults, since a bad cert failing
     // silently would be worse than it failing loudly here.
     struct curl_blob ca_blob; // CURL_BLOB_COPY makes curl copy immediately, so stack lifetime is fine
-    ca_blob.data = (void *)cacert_bin;
+    // curl_blob.data is non-const, but with CURL_BLOB_COPY curl only reads
+    // it; the uintptr_t hop drops const without tripping -Wcast-qual.
+    ca_blob.data = (void *)(uintptr_t)cacert_bin;
     ca_blob.len = cacert_bin_size;
     ca_blob.flags = CURL_BLOB_COPY;
     curl_easy_setopt(g_curl, CURLOPT_CAINFO_BLOB, &ca_blob);
