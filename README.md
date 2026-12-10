@@ -82,8 +82,12 @@ Requires gcc and jansson dev headers (`libjansson-dev` on Debian/Ubuntu,
 ```
 make -C tests            # build + run all tests
 make -C tests coverage   # build + run with gcov line coverage
+make -C tests sanitize   # build + run under AddressSanitizer + UBSan
 make -C tests clean
 ```
+
+CI (`.github/workflows/build.yml`) runs all three on every pull request and
+every push to `main`, alongside the full container CIA build.
 
 ## 4. Sign in (on the 3DS)
 
