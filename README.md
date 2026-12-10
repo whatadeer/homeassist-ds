@@ -62,6 +62,11 @@ make          # build/ha3ds.3dsx  - run via Homebrew Launcher, or in Citra
 make cia      # ha3ds.cia         - sideload via FBI on CFW (Luma3DS)
 ```
 
+The code is C23 (`-std=gnu23`) and builds with a broad warning set and
+`-Werror`, so a toolchain update that adds new diagnostics fails CI rather
+than slipping in. To build anyway while fixing them: `make WERROR=0`
+(likewise `make -C tests WERROR=0`).
+
 Copy `ha3ds.cia` to your SD card and install it with
 [FBI](https://github.com/Steveice10/FBI).
 
