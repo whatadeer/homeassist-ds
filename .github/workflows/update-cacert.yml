@@ -15,12 +15,14 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # For `gh workflow run build.yml` below - see the comment there.
+  actions: write
 
 jobs:
   update-cacert:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Fetch latest CA bundle
         run: curl -fsSL -o /tmp/cacert.pem https://curl.se/ca/cacert.pem
@@ -41,22 +43,37 @@ jobs:
         run: |
           BRANCH="chore/update-cacert"
 
-          # A previous run's PR is still open - branches are deleted on
-          # merge, so a branch that still exists upstream means an update PR
-          # is already pending. Don't pile up duplicates in front of it.
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "Branch $BRANCH already exists upstream; an update PR is already pending. Skipping."
-            exit 0
-          fi
+          # An update PR from a previous run is still open: refresh its
+          # branch with the newest bundle instead of opening a duplicate.
+          # (Checked via the PR, not the branch - merged branches aren't
+          # auto-deleted in this repo, so a leftover branch doesn't mean a
+          # PR is pending.)
+          OPEN_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
 
           cp /tmp/cacert.pem data/cacert.bin
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
+          git checkout -B "$BRANCH"
           git add data/cacert.bin
           git commit -m "Update data/cacert.bin from curl.se's CA bundle"
-          git push origin "$BRANCH"
-          gh pr create --title "Update CA cert bundle" \
-            --body "Automated refresh of \`data/cacert.bin\` from https://curl.se/ca/cacert.pem (curl's Mozilla CA bundle), used for HTTPS cert verification in \`source/ha_client.c\` since the 3DS has no system trust store." \
-            --head "$BRANCH" \
-            --base main
+          git push --force origin "$BRANCH"
+
+          if [ -z "$OPEN_PR" ]; then
+            # Needs the repo setting "Allow GitHub Actions to create and
+            # approve pull requests" (Settings -> Actions -> General). If
+            # it's off, leave the pushed branch and a warning with a link
+            # instead of failing silently.
+            if ! gh pr create --title "Update CA cert bundle" \
+                --body "Automated refresh of \`data/cacert.bin\` from https://curl.se/ca/cacert.pem (curl's Mozilla CA bundle), used for HTTPS cert verification in \`source/ha_client.c\` since the 3DS has no system trust store." \
+                --head "$BRANCH" \
+                --base main; then
+              echo "::warning::Could not open the PR (is 'Allow GitHub Actions to create and approve pull requests' enabled?). Open it by hand: https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH"
+            fi
+          fi
+
+          # Pushes and PRs made with GITHUB_TOKEN don't trigger other
+          # workflows, so the PR would otherwise sit with no CI checks
+          # (and never satisfy required status checks). workflow_dispatch
+          # is the one event GITHUB_TOKEN may trigger: run Build on the
+          # branch so its checks land on the PR's head commit.
+          gh workflow run build.yml --ref "$BRANCH"
